@@ -21,6 +21,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
+/* Описание (2026): Сущность «пользователь» (таблица users): компания (@ManyToOne LAZY), чаты
+ * (@OneToMany через UserChat). */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

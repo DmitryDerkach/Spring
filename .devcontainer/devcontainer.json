@@ -1,0 +1,19 @@
+// 2026: GitHub Codespaces / Dev Containers - run the course in the browser without installing anything.
+// "Open in GitHub Codespaces" in README.md creates a cloud machine with JDK 17 and Docker and runs ./run.sh:
+// PostgreSQL in Docker and every step of the course (CourseRunner) in the terminal.
+// Then: ./run.sh bpp, ./run.sh app, ./run.sh test, ./run.sh help.
+{
+  "name": "Spring course (JDK 17 + Docker)",
+  // mcr.microsoft.com/devcontainers/java:1-17-bookworm without its broken Yarn apt repository (see Dockerfile)
+  "build": { "dockerfile": "Dockerfile" },
+  "features": {
+    // docker compose inside the codespace, for the PostgreSQL container of ./run.sh
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {}
+  },
+  // every time the codespace starts: the database and the whole course
+  "postStartCommand": "./run.sh",
+  "customizations": {
+    "codespaces": { "openFiles": ["README.md", "src/main/java/spring/CourseRunner.java"] },
+    "vscode": { "extensions": ["vscjava.vscode-java-pack"] }
+  }
+}

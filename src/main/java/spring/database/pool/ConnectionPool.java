@@ -14,7 +14,16 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/* Описание (2026): Бин pool1 (@Component): значения из application.yaml через @Value в
+ * конструкторе, методы жизненного цикла @PostConstruct / @PreDestroy. Это учебная заглушка, а не
+ * настоящий пул: соединения с БД даёт HikariCP, который Spring Boot настраивает сам. Ещё два пула
+ * (pool2, pool3) создаются в ApplicationConfiguration. */
 //@RequiredArgsConstructor - не получается сделать через ломбок по какой-то причине
+// 2026: причина — @Value("${...}") стоит на поле, а Spring читает его с параметра конструктора;
+// Lombok по умолчанию не переносит аннотации с полей на параметры сгенерированного конструктора.
+// Решение: lombok.config со строкой
+//   lombok.copyableAnnotations += org.springframework.beans.factory.annotation.Value
+// (так же делают с @Qualifier). Оставлен ручной конструктор, как в 2022 году.
 @Slf4j
 @Component(value = "pool1")
 public class ConnectionPool {

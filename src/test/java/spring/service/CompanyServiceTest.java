@@ -22,6 +22,8 @@ import spring.database.repository.CompanyRepository;
 import spring.dto.CompanyReadDto;
 import spring.listener.entity.EntityEvent;
 
+/* Описание (2026): Модульный тест CompanyService без Spring: зависимости — моки Mockito (@Mock /
+ * @InjectMocks). */
 @ExtendWith(MockitoExtension.class)
 class CompanyServiceTest {
 

@@ -3,22 +3,32 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
+	<!-- fix 2026: 2.6.2 -> 2.7.18, the last free (open-source) release of Spring Boot 2.x.
+	     Still javax.* (the code of the course stays as it was), see README "Versions". -->
 	<parent>
 		<groupId>org.springframework.boot</groupId>
 		<artifactId>spring-boot-starter-parent</artifactId>
-		<version>2.6.2</version>
+		<version>2.7.18</version>
 	</parent>
 
-	<groupId>dmitry</groupId>
+	<!-- fix 2026: groupId "dmitry" -> a real reverse-domain groupId -->
+	<groupId>io.github.dmitryderkach</groupId>
 	<artifactId>Spring</artifactId>
 	<version>0.0.1-SNAPSHOT</version>
 	<packaging>jar</packaging>
+	<name>Spring course (dmdev, 2022)</name>
 
 	<properties>
 		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<maven.compiler.source>18</maven.compiler.source>
-		<maven.compiler.target>18</maven.compiler.target>
-		<lombokSource>${project.basedir}/src/main/java/spring</lombokSource>
+		<!-- fix 2026: Java 18 (non-LTS, runs only on 18+) -> 11; CI checks 11 / 17 / 21 -->
+		<java.version>11</java.version>
+		<!-- fix 2026: newer than Boot 2.7.18 manages (CVE-2022-21724, CVE-2024-1597 in pgjdbc;
+		     CVE-2022-1471 in SnakeYAML 1.x). Boot 2.7 works with SnakeYAML 2.x. -->
+		<postgresql.version>42.7.14</postgresql.version>
+		<snakeyaml.version>2.7</snakeyaml.version>
+		<!-- 2026: `java -jar target/spring-course.jar [step]` starts the course runner;
+		     the original ApplicationRunner: `java -Dloader.main=spring.ApplicationRunner -jar ...` -->
+		<start-class>spring.CourseRunner</start-class>
 	</properties>
 
 	<dependencies>
@@ -38,7 +48,7 @@
 		   <groupId>org.springframework.boot</groupId>
 		   <artifactId>spring-boot-starter-data-jpa</artifactId>
 		</dependency>
-		
+
 		<dependency>
 			<groupId>org.postgresql</groupId>
 			<artifactId>postgresql</artifactId>
@@ -52,72 +62,59 @@
 
 	</dependencies>
 
+	<!-- fix 2026: the plugins were only in <pluginManagement> (Eclipse archetype leftovers:
+	     war/install/deploy plugins, an unused lombok-maven-plugin), so nothing was applied:
+	     the jar had no Main-Class ("no main manifest attribute") and *IT tests never ran. -->
 	<build>
-		<pluginManagement><!-- lock down plugins versions to avoid using Maven 
-				defaults (may be moved to parent pom) -->
-			<plugins>
+		<finalName>spring-course</finalName>
+		<plugins>
 
-				<plugin>
-					<groupId>org.projectlombok</groupId>
-					<artifactId>lombok-maven-plugin</artifactId>
-					<version>1.18.12.0</version>
-					<executions>
-						<execution>
-							<phase>generate-sources</phase>
-							<goals>
-								<goal>delombok</goal>
-							</goals>
-						</execution>
-					</executions>
-					<configuration>
-						<sourceDirectory>${lombokSource}</sourceDirectory>
-						<verbose>true</verbose>
-						<formatPreferences>
-							<generateDelombokComment>skip</generateDelombokComment>
-							<javaLangAsFQN>skip</javaLangAsFQN>
-							<suppressWarnings>skip</suppressWarnings>
-						</formatPreferences>
-					</configuration>
-				</plugin>
+			<plugin>
+				<groupId>org.springframework.boot</groupId>
+				<artifactId>spring-boot-maven-plugin</artifactId>
+				<configuration>
+					<!-- ZIP layout = PropertiesLauncher: allows -Dloader.main=... -->
+					<layout>ZIP</layout>
+					<excludes>
+						<exclude>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+						</exclude>
+					</excludes>
+				</configuration>
+			</plugin>
 
-				<plugin>
-					<groupId>org.springframework.boot</groupId>
-					<artifactId>spring-boot-maven-plugin</artifactId>
-				</plugin>
-				
-				<plugin>
-					<artifactId>maven-clean-plugin</artifactId>
-					<version>3.1.0</version>
-				</plugin>
-				<!-- see http://maven.apache.org/ref/current/maven-core/default-bindings.html#Plugin_bindings_for_war_packaging -->
-				<plugin>
-					<artifactId>maven-resources-plugin</artifactId>
-					<version>3.0.2</version>
-				</plugin>
-				<plugin>
-					<artifactId>maven-compiler-plugin</artifactId>
-					<version>3.8.0</version>
-				</plugin>
-				<plugin>
-					<artifactId>maven-surefire-plugin</artifactId>
-					<version>2.22.1</version>
-				</plugin>
-				<plugin>
-					<artifactId>maven-war-plugin</artifactId>
-					<version>3.2.2</version>
-				</plugin>
-				<plugin>
-					<artifactId>maven-install-plugin</artifactId>
-					<version>2.5.2</version>
-				</plugin>
-				<plugin>
-					<artifactId>maven-deploy-plugin</artifactId>
-					<version>2.8.2</version>
-				</plugin>
+			<!-- 2026: Lombok must be on the annotation processor path explicitly
+			     (JDK 23+ no longer runs processors found on the classpath) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-compiler-plugin</artifactId>
+				<configuration>
+					<annotationProcessorPaths>
+						<path>
+							<groupId>org.projectlombok</groupId>
+							<artifactId>lombok</artifactId>
+							<version>${lombok.version}</version>
+						</path>
+					</annotationProcessorPaths>
+				</configuration>
+			</plugin>
 
-			</plugins>
+			<!-- 2026: *Test = unit tests (surefire, `mvn test`), *IT = integration tests with
+			     the database (failsafe, `mvn verify`) -->
+			<plugin>
+				<groupId>org.apache.maven.plugins</groupId>
+				<artifactId>maven-failsafe-plugin</artifactId>
+				<executions>
+					<execution>
+						<goals>
+							<goal>integration-test</goal>
+							<goal>verify</goal>
+						</goals>
+					</execution>
+				</executions>
+			</plugin>
 
-		</pluginManagement>
-
+		</plugins>
 	</build>
 </project>

@@ -4,7 +4,7 @@ db:
  driver: PostgresDriver
  url: postgres:5432
  hosts: localhost,127.0.0.1
- properties: 
+ properties:
   first: 123
   second: 567
   third.value: Third
@@ -18,25 +18,33 @@ db:
       timeout: 2
     - size: 3
       timeout: 3
-#spring.profiles.active=web,prod насколько помню  
+#spring.profiles.active=web,prod насколько помню
+# 2026: the "db" block above is demo data for @Value / @ConfigurationProperties (DatabaseProperties),
+# it is not used to connect anywhere. The real connection is spring.datasource below.
 
 logging:
   level:
     root: INFO
     spring.database.pool.ConnectionPool: INFO
-    
+
 spring:
   datasource:
-    url: jdbc:postgresql://localhost:5432/spring_database
-    username: dmitry_derkach
-    password: 1234
+    # fix 2026: localhost:5432 + personal login/password -> the Docker database of this repo
+    # (docker-compose.yml, port 5438), postgres/postgres. Override: -Dspring.datasource.url=...
+    url: jdbc:postgresql://localhost:5438/spring_database
+    username: postgres
+    password: postgres
     #Драйвер для работы с БД мы подключили в нашем POM файле
     driver-class-name: org.postgresql.Driver
-    #Автоматичеки будет использоваться Hikari(рассматривалось ранее)
+    # fix 2026: опечатка «Автоматичеки»
+    #Автоматически будет использоваться Hikari(рассматривалось ранее)
     #Настройки jpa задаются здесь же, через spring.jpa, например
   jpa:
+    # fix 2026: the keys below were at the same level as "properties.hibernate:" (an empty value),
+    # so they became spring.jpa.show_sql / format_sql / hbm2ddl.auto: show_sql worked by chance
+    # (relaxed binding of spring.jpa.show-sql), format_sql and hbm2ddl.auto=validate were silently
+    # ignored - the application started even when a column was missing.
     properties.hibernate:
-    show_sql: true
-    format_sql: true
-    hbm2ddl.auto: validate
-    
+      show_sql: true
+      format_sql: true
+      hbm2ddl.auto: validate

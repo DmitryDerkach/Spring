@@ -4,6 +4,8 @@ import java.util.EventObject;
 
 import lombok.Getter;
 
+/* Описание (2026): Событие приложения: сущность (source) и тип доступа. Публикуется через
+ * ApplicationEventPublisher (CompanyService). */
 public class EntityEvent extends EventObject {
 	
 	@Getter

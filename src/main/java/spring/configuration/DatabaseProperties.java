@@ -11,6 +11,9 @@ import lombok.Data;
 import lombok.NoArgsConstructor;
 import lombok.Value;
 
+/* Описание (2026): Блок db из application.yaml как неизменяемый объект:
+ * @ConfigurationProperties(prefix = "db") + @ConstructorBinding (значения через конструктор) + Lombok
+ * @Value (final-поля, геттеры). Списки (pools) и карты (properties) из yaml связываются сами. */
 @Value
 @ConstructorBinding
 @ConfigurationProperties(prefix = "db")

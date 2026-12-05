@@ -21,6 +21,9 @@ import lombok.Data;
 
 import lombok.NoArgsConstructor;
 
+/* Описание (2026): Сущность «компания» (таблица company). @NamedQuery "Company.findByName" — Spring
+ * Data находит его по имени метода CompanyRepository.findByName. Описания на разных языках —
+ * @ElementCollection в отдельной таблице company_locales (ключ — язык). */
 @NamedQuery(
 	name = "Company.findByName",
 	query = "select c from Company c where lower(c.name) = lower(:name2)"

@@ -10,6 +10,8 @@ import org.springframework.context.annotation.Configuration;
 import lombok.extern.slf4j.Slf4j;
 import spring.configuration.condition.JpaCondition;
 
+/* Описание (2026): Конфигурация, которая создаётся только при выполнении условия JpaCondition
+ * (@Conditional). Печатает в лог «Jpa Configuration is enabled». */
 @Slf4j
 @Conditional(JpaCondition.class)
 @Configuration

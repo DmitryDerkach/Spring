@@ -1,0 +1,509 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spring under the hood</title>
+<meta name="description" content="A 2022 Spring course replayed step by step: the bean lifecycle, BeanFactoryPostProcessors, own BeanPostProcessors that build JDK proxies, profiles, properties, events and Spring Data JPA, with the real output recorded from this repository's code.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2318261C'/%3E%3Cpath d='M9 22c0-8 6-13 15-13-1 9-6 15-14 15' fill='%2370B544'/%3E%3Cpath d='M9 24c3-5 7-8 11-10' stroke='%2318261C' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600&family=JetBrains+Mono:wght@400;600&family=Public+Sans:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper: #EEF1EA;
+    --sheet: #FFFFFF;
+    --ink: #18261C;
+    --ink-soft: #55625A;
+    --rule: #CFD8CC;
+    --leaf: #70B544;
+    --leaf-deep: #3F7A1F;
+    --leaf-wash: #E3F1D8;
+    --term: #142018;
+    --term-ink: #E6EEE2;
+    --out: #B9831A;  --out-w: #FBF1DC;
+    --log: #3569A8;  --log-w: #E2ECF8;
+    --sql: #2E8B57;  --sql-w: #DFF1E6;
+    --run: #7A857D;  --run-w: #EDF0EC;
+    --bad: #B83A34;  --bad-w: #F9E1DF;
+    --mono: "JetBrains Mono", ui-monospace, Consolas, monospace;
+    --sans: "Public Sans", system-ui, sans-serif;
+    --display: "Fraunces", Georgia, serif;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 17px/1.55 var(--sans); }
+  a { color: var(--leaf-deep); }
+  :focus-visible { outline: 3px solid var(--leaf); outline-offset: 2px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 0 16px; }
+  code { font: 0.88em var(--mono); background: rgba(24,38,28,.07); padding: 1px 5px; border-radius: 4px; overflow-wrap: anywhere; }
+  .hero-grid > *, .explorer > *, .panes > *, .g2 > *, .g3 > *, .chain-grid > * { min-width: 0; }
+
+  header.hero { padding: 44px 0 36px; }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 40px; align-items: center; }
+  .kicker { font: 600 13px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--leaf-deep); margin: 0 0 10px; }
+  h1 { font: 400 clamp(44px, 6.4vw, 76px)/0.98 var(--display); margin: 0 0 18px; letter-spacing: -0.01em; }
+  h1 em { color: var(--leaf-deep); font-style: italic; }
+  .hero p { font-size: 19px; color: var(--ink-soft); max-width: 34em; margin: 0 0 14px; }
+  .hero p.recorded { font: 13px/1.5 var(--mono); }
+  .links { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+  .btn { display: inline-block; font: 600 16px var(--sans); text-decoration: none; padding: 10px 16px; border-radius: 6px;
+    border: 2px solid var(--ink); color: var(--ink); background: transparent; cursor: pointer; }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:disabled { opacity: .35; cursor: default; }
+  .hero-art { width: 100%; height: auto; display: block; }
+
+  section { padding: 46px 0; border-top: 1px solid var(--rule); }
+  h2 { font: 400 clamp(32px, 4.2vw, 48px)/1.05 var(--display); margin: 0 0 10px; }
+  h3 { margin: 0 0 6px; font-size: 18px; }
+  .lede { color: var(--ink-soft); max-width: 56em; margin: 0 0 24px; }
+  .note { font-size: 15px; color: var(--ink-soft); }
+  .card { background: var(--sheet); border: 1px solid var(--rule); border-radius: 10px; padding: 18px; }
+
+  /* lifecycle */
+  .life { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 6px; counter-reset: st; }
+  .life button { position: relative; text-align: left; font: 600 14px/1.25 var(--sans); padding: 12px 10px 12px; border-radius: 8px;
+    border: 1px solid var(--rule); background: var(--sheet); color: var(--ink); cursor: pointer; min-height: 92px; overflow-wrap: anywhere; }
+  .life button small { display: block; font: 400 12px/1.35 var(--mono); color: var(--ink-soft); margin-top: 6px; overflow-wrap: anywhere; }
+  .life button::before { counter-increment: st; content: counter(st); display: block; font: 600 12px var(--mono); color: var(--leaf-deep); margin-bottom: 4px; }
+  .life button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .life button[aria-pressed="true"] small { color: #B9C7BC; }
+  .life button[aria-pressed="true"]::before { color: var(--leaf); }
+  .life button.phase-def { border-top: 4px solid var(--log); }
+  .life button.phase-bean { border-top: 4px solid var(--leaf); }
+  .life button.phase-end { border-top: 4px solid var(--run); }
+  .life-detail { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 14px; }
+  .life-detail > * { min-width: 0; }
+  .life-legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 12px; font-size: 14px; color: var(--ink-soft); }
+  .life-legend span::before { content: ""; display: inline-block; width: 22px; height: 4px; margin-right: 6px; vertical-align: middle; background: var(--c); }
+
+  /* output items */
+  .items { display: grid; gap: 8px; }
+  .item { border-left: 5px solid var(--c); background: var(--w); border-radius: 0 8px 8px 0; padding: 8px 12px;
+    font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; }
+  .item.out { --c: var(--out); --w: var(--out-w); }
+  .item.log { --c: var(--log); --w: var(--log-w); }
+  .item.sql { --c: var(--sql); --w: var(--sql-w); }
+  .item.runner { --c: var(--run); --w: var(--run-w); color: var(--ink-soft); }
+  .item .who { display: block; font: 600 11px var(--sans); letter-spacing: .04em; text-transform: uppercase; color: var(--c); margin-bottom: 2px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+  .chip { display: inline-block; font: 600 12px var(--mono); padding: 2px 8px; border-radius: 20px; border: 1px solid var(--c); color: var(--c); background: var(--w); }
+  .chip.out { --c: var(--out); --w: var(--out-w); } .chip.log { --c: var(--log); --w: var(--log-w); }
+  .chip.sql { --c: var(--sql); --w: var(--sql-w); } .chip.runner { --c: var(--run); --w: var(--run-w); }
+  .chip.y22 { --c: var(--ink); --w: var(--sheet); } .chip.y26 { --c: var(--log); --w: var(--log-w); }
+
+  /* explorer */
+  .explorer { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 22px; align-items: start; }
+  .nav { position: sticky; top: 12px; display: grid; gap: 4px; }
+  .nav button { text-align: left; font: 14px/1.3 var(--sans); padding: 8px 10px; border-radius: 6px; border: 1px solid transparent;
+    background: transparent; color: var(--ink); cursor: pointer; display: flex; gap: 8px; align-items: baseline; }
+  .nav button .n { font: 600 12px var(--mono); color: var(--leaf-deep); min-width: 1.6em; }
+  .nav button span:last-child { overflow-wrap: anywhere; min-width: 0; }
+  .nav button:hover { background: var(--sheet); border-color: var(--rule); }
+  .nav button[aria-current="true"] { background: var(--ink); color: var(--paper); }
+  .nav button[aria-current="true"] .n { color: var(--leaf); }
+  .step-head { margin-bottom: 12px; }
+  .step-head h3 { font: 400 30px/1.1 var(--display); margin: 0 0 4px; overflow-wrap: anywhere; }
+  .panes { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr); gap: 16px; align-items: start; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 6px; }
+  .tabs button { font: 600 12px var(--mono); padding: 5px 9px; border-radius: 6px 6px 0 0; border: 1px solid var(--rule); border-bottom: none;
+    background: var(--sheet); color: var(--ink-soft); cursor: pointer; overflow-wrap: anywhere; }
+  .tabs button[aria-selected="true"] { background: var(--term); color: var(--term-ink); border-color: var(--term); }
+  .tabs button .tag { font-weight: 400; color: var(--leaf); }
+  .file-note { font-size: 14px; color: var(--ink-soft); margin: 0 0 6px; overflow-wrap: anywhere; }
+  .java { font: 12.5px/1.55 var(--mono); background: var(--term); color: var(--term-ink); border-radius: 0 10px 10px 10px; padding: 14px 16px;
+    white-space: pre; overflow-x: auto; margin: 0; max-height: 620px; overflow-y: auto; }
+  .java .c { color: #8FA88A; font-style: italic; }
+  .java .ru { color: #E9C46A; font-style: italic; }
+  .java .y26 { color: #86BDF0; font-style: italic; }
+  .java .s { color: #E3A9A2; }
+  .java .k { color: #C9A6F5; }
+  .java .an { color: #9FD67A; }
+  .out-pane { max-height: 660px; overflow-y: auto; padding-right: 4px; }
+  .pager { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; }
+
+  /* proxy chain */
+  .chain-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+  .chain { display: grid; gap: 0; }
+  .hop { border: 2px solid var(--rule); background: var(--sheet); border-radius: 10px; padding: 10px 14px; transition: border-color .2s, background .2s; }
+  .hop b { font: 600 14px var(--mono); overflow-wrap: anywhere; }
+  .hop span { display: block; font-size: 14px; color: var(--ink-soft); }
+  .hop.who-2022 b::after { content: " 2022"; font: 600 11px var(--mono); color: var(--out); }
+  .hop.who-2026 b::after { content: " 2026"; font: 600 11px var(--mono); color: var(--log); }
+  .hop.who-spring b::after { content: " Spring"; font: 600 11px var(--mono); color: var(--leaf-deep); }
+  .hop.active { border-color: var(--leaf-deep); background: var(--leaf-wash); }
+  .hop.done { border-color: var(--leaf); }
+  .arrow { height: 18px; margin-left: 26px; border-left: 2px dashed var(--rule); }
+  .chain-log { min-height: 220px; }
+  .chain-controls { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 12px; }
+
+  .g2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; }
+  .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .fix h3 { font-size: 17px; }
+  .fix .was { color: var(--bad); font: 13px/1.45 var(--mono); background: var(--bad-w); border-radius: 6px; padding: 6px 8px; margin: 8px 0 6px; white-space: pre-wrap; word-break: break-word; }
+  .fix .now { color: var(--sql); font: 13px/1.45 var(--mono); background: var(--sql-w); border-radius: 6px; padding: 6px 8px; white-space: pre-wrap; word-break: break-word; }
+  .compare { width: 100%; border-collapse: collapse; background: var(--sheet); font-size: 15px; }
+  .compare th, .compare td { padding: 10px 12px; border-bottom: 1px solid var(--rule); vertical-align: top; text-align: left; }
+  .compare th { background: var(--ink); color: var(--paper); font: 600 14px var(--sans); }
+  .compare td:first-child { font-weight: 600; width: 30%; }
+  .table-scroll { overflow-x: auto; }
+  footer { padding: 30px 0 50px; border-top: 1px solid var(--rule); color: var(--ink-soft); font-size: 15px; }
+
+  @media (max-width: 1100px) { .life { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+  @media (max-width: 980px) {
+    .explorer { grid-template-columns: minmax(0, 1fr); }
+    .nav { position: static; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+    .panes, .chain-grid, .life-detail { grid-template-columns: minmax(0, 1fr); }
+    .g3 { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  }
+  @media (max-width: 760px) {
+    .hero-grid, .g2, .g3 { grid-template-columns: minmax(0, 1fr); }
+    .life { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compare { min-width: 620px; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="kicker">dmdev course · Spring · 2022 → 2026</p>
+      <h1>Spring <em>under the hood</em></h1>
+      <p>Annotations do not do anything by themselves. <b>Somebody reads them</b>: post-processors look at bean
+        definitions, create objects, inject fields and wrap beans into proxies. In this course of 2022 I wrote those
+        "somebodies" myself, and here they run step by step, with the real output.</p>
+      <div class="links">
+        <a class="btn primary" href="#steps">Open the course</a>
+        <a class="btn" href="https://github.com/DmitryDerkach/Spring">GitHub repository</a>
+        <a class="btn" href="https://codespaces.new/DmitryDerkach/Spring?quickstart=1">Run it in Codespaces</a>
+      </div>
+      <p class="recorded" id="recorded"></p>
+    </div>
+    <svg class="hero-art" viewBox="0 0 520 330" role="img" aria-labelledby="heroTitle">
+      <title id="heroTitle">A call to companyCrudRepository.findById goes through two JDK proxies made by my own BeanPostProcessors (transaction, then auditing), reaches the real CompanyCrudRepository, then the Spring Data repository, Hibernate and PostgreSQL</title>
+      <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10z" fill="#18261C"/></marker></defs>
+      <g font-family="JetBrains Mono, monospace" font-size="12.5">
+        <rect x="10" y="14" width="500" height="44" rx="10" fill="#fff" stroke="#18261C" stroke-width="1.5"/>
+        <text x="26" y="41" fill="#18261C">repository.findById(1)</text><text x="330" y="41" fill="#55625A" font-size="11">CourseRunner</text>
+        <rect x="30" y="76" width="460" height="196" rx="12" fill="#E2ECF8" stroke="#3569A8" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text x="44" y="96" fill="#3569A8" font-weight="600">$Proxy · TransactionBeanPostProcessor</text>
+        <text x="44" y="114" fill="#3569A8" font-size="11">Open transaction … Close transaction</text>
+        <rect x="56" y="126" width="408" height="134" rx="12" fill="#FBF1DC" stroke="#B9831A" stroke-width="1.5" stroke-dasharray="5 4"/>
+        <text x="70" y="146" fill="#8C6212" font-weight="600">$Proxy · AuditingBeanPostProcessor</text>
+        <text x="70" y="164" fill="#8C6212" font-size="11">Audit method … Time execution</text>
+        <rect x="82" y="178" width="356" height="68" rx="10" fill="#fff" stroke="#18261C" stroke-width="1.5"/>
+        <text x="96" y="200" fill="#18261C" font-weight="600">CompanyCrudRepository</text>
+        <text x="96" y="218" fill="#55625A" font-size="11">@InjectBean pool1 · @Transaction · @Auditing</text>
+        <text x="96" y="236" fill="#55625A" font-size="11">→ CompanyRepository (Spring Data)</text>
+        <rect x="150" y="284" width="220" height="36" rx="10" fill="#DFF1E6" stroke="#2E8B57" stroke-width="1.5"/>
+        <text x="166" y="307" fill="#2E8B57" font-weight="600">Hibernate → PostgreSQL</text>
+      </g>
+      <path d="M260 246 L 260 282" stroke="#18261C" stroke-width="1.8" marker-end="url(#ah)"/>
+    </svg>
+  </div>
+</header>
+
+<main>
+<section id="lifecycle">
+  <div class="wrap">
+    <h2>The life of a bean</h2>
+    <p class="lede">Every bean of the course goes through the same stages. Most of the course is about hooking into
+      one of them. Pick a stage to see which class of the course works there and what it printed in the recorded run.</p>
+    <div class="life-legend">
+      <span style="--c: var(--log)">bean definitions only, no objects yet</span>
+      <span style="--c: var(--leaf)">one bean is being created</span>
+      <span style="--c: var(--run)">the context is closed</span>
+    </div>
+    <div class="life" id="life"></div>
+    <div class="life-detail">
+      <div class="card" id="lifeText"></div>
+      <div class="items" id="lifeOut"></div>
+    </div>
+  </div>
+</section>
+
+<section id="steps">
+  <div class="wrap">
+    <h2>The course, step by step</h2>
+    <p class="lede">In 2022 every lesson overwrote the previous one, and only the last state survived. Now every topic
+      is a step of <code>CourseRunner</code> (<code>./run.sh bpp</code>) that starts its own ApplicationContext. On the left
+      is the step and the classes of the course it uses: my code of 2022 with my comments in
+      <span style="color:#B9831A;font-style:italic">gold</span> and 2026 notes in <span style="color:#3569A8;font-style:italic">blue</span>.
+      On the right is what the run printed.</p>
+    <div class="legend" id="legend"></div>
+    <div class="explorer">
+      <nav class="nav" id="nav" aria-label="steps of the course"></nav>
+      <div>
+        <div class="step-head"><h3 id="stepTitle"></h3><div class="note" id="stepMeta"></div></div>
+        <div class="panes">
+          <div>
+            <div class="tabs" id="tabs" role="tablist"></div>
+            <p class="file-note" id="fileNote"></p>
+            <pre class="java" id="code"></pre>
+          </div>
+          <div class="out-pane"><div class="items" id="out"></div></div>
+        </div>
+        <div class="pager"><button class="btn" id="prev">← Previous</button><button class="btn" id="next">Next →</button></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="proxy">
+  <div class="wrap">
+    <h2>One call, four objects</h2>
+    <p class="lede">The bean called <code>companyCrudRepository</code> is not a <code>CompanyCrudRepository</code>. Two of
+      my BeanPostProcessors replaced it with JDK proxies, one inside the other. Walk through the call and watch the
+      lines appear in the order they were printed in the recorded run.</p>
+    <div class="chain-grid">
+      <div class="chain" id="chain"></div>
+      <div>
+        <div class="chain-controls">
+          <button class="btn primary" id="chainNext">Next hop →</button>
+          <button class="btn" id="chainReset">Start again</button>
+        </div>
+        <div class="card chain-log"><div class="items" id="chainOut"></div></div>
+        <p class="note">This is how Spring's own <code>@Transactional</code>, <code>@Cacheable</code> and <code>@Async</code>
+          work. Spring makes CGLIB subclasses when there is no interface. A JDK proxy can only implement interfaces,
+          which is why <code>CompanyCrudRepository</code> needs <code>CrudRepository</code>.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="fixes">
+  <div class="wrap">
+    <h2>What was broken in 2022</h2>
+    <p class="lede">The commit of 2022 was called "ALL WORKS!!!", and it did start. These are the things that did not
+      work, each one found by running it in 2026 and covered by a test.</p>
+    <div class="g3">
+      <div class="card fix"><h3>validate was never on</h3>
+        <p class="note">The Hibernate keys in <code>application.yaml</code> were one level too high, so <code>properties.hibernate</code> was empty.</p>
+        <div class="was">jpa:
+  properties.hibernate:
+  hbm2ddl.auto: validate</div>
+        <div class="now">jpa:
+  properties.hibernate:
+    hbm2ddl.auto: validate</div>
+        <p class="note">Checked on the 2022 code: with a column dropped, the application still started.</p></div>
+      <div class="card fix"><h3>The BeanPostProcessors did nothing</h3>
+        <p class="note"><code>@Transaction</code>, <code>@Auditing</code> and <code>@InjectBean</code> were written, but no class
+          used them. <code>CompanyCrudRepository</code> is restored from the commented-out
+          <code>CrudRepository&lt;Integer, Company&gt;</code> lines, so the proxies run again.</p></div>
+      <div class="card fix"><h3>The proxy threw the wrong exception</h3>
+        <p class="note"><code>method.invoke</code> wraps the real exception.</p>
+        <div class="was">UndeclaredThrowableException</div>
+        <div class="now">IllegalArgumentException: Company must not be null</div></div>
+      <div class="card fix"><h3>LazyInitializationException outside the tests</h3>
+        <p class="note"><code>CompanyService.findById</code> published an event, and the listener printed <code>Company</code>. Lombok's
+          <code>toString</code> read the lazy <code>locales</code> after the session was closed. The test did not see it
+          because <code>@IT</code> kept a transaction open. Fix: <code>@Transactional(readOnly = true)</code>.</p></div>
+      <div class="card fix"><h3>Tests that could run once</h3>
+        <p class="note"><code>@Commit</code> really wrote "Apple" into the database, and <code>delete()</code> used a hard-coded id 7.
+          Maven also ran 1 test of 7, because <code>*IT</code> classes need Failsafe.</p>
+        <div class="now">Tests run: 18, Failures: 0 (and again)</div></div>
+      <div class="card fix"><h3>Smaller things</h3>
+        <p class="note"><code>data.sql</code> started with <code>NSERT</code>. <code>java -jar</code> said "no main manifest attribute",
+          because the Boot plugin sat in <code>pluginManagement</code>. It needed Java 18. <code>@InjectBean</code> failed with three
+          <code>ConnectionPool</code> beans. The listener printed <code>Entityspring...</code>. Package <code>annotattion</code>.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="spring">
+  <div class="wrap">
+    <h2>My classes and Spring's classes</h2>
+    <p class="lede">Everything I wrote by hand in this course has a real counterpart inside Spring that works the same way.</p>
+    <div class="table-scroll">
+      <table class="compare">
+        <thead><tr><th>In this course (2022)</th><th>The real thing in Spring</th></tr></thead>
+        <tbody>
+          <tr><td><code>Container.get(Class)</code></td><td><code>ApplicationContext.getBean(Class)</code>: <code>DefaultListableBeanFactory</code> creates beans from definitions, resolves constructor arguments and caches singletons</td></tr>
+          <tr><td><code>@InjectBean</code> + <code>InjectBeanPostProcessor</code></td><td><code>@Autowired</code> + <code>AutowiredAnnotationBeanPostProcessor</code>: the same reflection on fields, plus constructors and setters</td></tr>
+          <tr><td><code>@Transaction</code> + <code>TransactionBeanPostProcessor</code></td><td><code>@Transactional</code> + <code>TransactionInterceptor</code>: a proxy that really begins, commits or rolls back a database transaction</td></tr>
+          <tr><td><code>@Auditing</code> + <code>AuditingBeanPostProcessor</code></td><td>An <code>@Aspect</code> with <code>@Around</code> (Spring AOP), or Micrometer's <code>@Timed</code></td></tr>
+          <tr><td><code>LogBeanFactoryPostProcessor</code></td><td><code>PropertySourcesPlaceholderConfigurer</code> (resolves <code>${...}</code> in definitions) and <code>ConfigurationClassPostProcessor</code> (turns <code>@Configuration</code> into definitions)</td></tr>
+          <tr><td><code>JpaCondition</code></td><td>The whole Spring Boot auto-configuration: <code>@ConditionalOnClass</code>, <code>@ConditionalOnMissingBean</code>, <code>@ConditionalOnProperty</code></td></tr>
+          <tr><td>Spring Boot 2.7.18 (javax)</td><td>Spring Boot 3: <code>jakarta.*</code> instead of <code>javax.*</code>, Java 17+, <code>@ConstructorBinding</code> no longer needed on a single constructor</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    Source, README and the one-command scripts: <a href="https://github.com/DmitryDerkach/Spring">github.com/DmitryDerkach/Spring</a>.
+    The data on this page is regenerated by <code>site/capture.py</code> in GitHub Actions on every push.
+  </div>
+</footer>
+
+<script src="captures.js"></script>
+<script>
+(function () {
+  "use strict";
+  var C = window.CAPTURES;
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  var S = {};
+  C.steps.forEach(function (s) { S[s.key] = s; });
+
+  $("recorded").textContent = "Recorded from commit " + C.commit + " · Spring Boot " + C.boot + " · PostgreSQL 18 · " + C.generated;
+
+  // one pass: comments, strings, annotations, keywords
+  function java(code) {
+    var re = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/|#[^\n]*)|("(?:[^"\\\n]|\\.)*")|(@\w+)|\b(new|try|catch|finally|return|var|if|else|for|static|void|final|private|public|class|interface|throws|throw|null|true|false|extends|implements)\b/g;
+    var out = "", last = 0, m;
+    while ((m = re.exec(code))) {
+      out += esc(code.slice(last, m.index));
+      if (m[1]) {
+        var cls = /2026/.test(m[1]) ? "y26" : (/[А-Яа-яЁё]/.test(m[1]) ? "ru" : "c");
+        out += '<span class="' + cls + '">' + esc(m[1]) + "</span>";
+      } else if (m[2]) out += '<span class="s">' + esc(m[2]) + "</span>";
+      else if (m[3]) out += '<span class="an">' + esc(m[3]) + "</span>";
+      else out += '<span class="k">' + esc(m[4]) + "</span>";
+      last = re.lastIndex;
+    }
+    return out + esc(code.slice(last));
+  }
+  var WHO = { out: "printed by the course classes", log: "log (logger : message)", sql: "SQL by Hibernate", runner: "CourseRunner" };
+  function item(it) {
+    return '<div class="item ' + it.kind + '"><span class="who">' + WHO[it.kind] + "</span>" + esc(it.text) + "</div>";
+  }
+  // lines of the recorded output that contain the text (for the lifecycle and the proxy chain)
+  function lines(stepKey, needle, kind) {
+    var found = [], seen = {};
+    S[stepKey].items.forEach(function (it) {
+      it.text.split("\n").forEach(function (l) {
+        if (l.indexOf(needle) >= 0 && !seen[l]) { seen[l] = true; found.push({ kind: kind || it.kind, text: l }); }
+      });
+    });
+    return found;
+  }
+  function firstLine(stepKey, needle) { var f = lines(stepKey, needle); return f.length ? [f[0]] : []; }
+
+  // ------------------------------------------------------------ lifecycle
+  var LIFE = [
+    { t: "Read definitions", s: "@ComponentScan, @Bean, yaml", ph: "def",
+      d: "Spring scans the packages and the @Configuration classes and builds a <b>BeanDefinition</b> for every bean: class, scope, constructor arguments. No object of the course exists yet.",
+      o: function () { return firstLine("bfpp", "bean definitions"); } },
+    { t: "BeanFactoryPostProcessor", s: "LogBeanFactoryPostProcessor", ph: "def",
+      d: "BFPPs see all definitions and may change them. <code>PriorityOrdered</code> ones run first, then <code>Ordered</code>. This is where <code>${...}</code> placeholders get resolved.",
+      o: function () { return firstLine("bfpp", "LogBeanFactoryPostProcessor").concat(firstLine("bfpp", "VerifyProperty")).concat(firstLine("bfpp", "scope=prototype")); } },
+    { t: "Instantiate", s: "constructor + @Value", ph: "bean",
+      d: "The constructor is called. Its arguments are beans or values: <code>ConnectionPool(@Value(\"${db.username}\") String, ...)</code>. For a <code>@Bean</code> method, the method is called instead.",
+      o: function () { return firstLine("properties", "@Value(\"${db.username}\") / @Value"); } },
+    { t: "Inject", s: "@Autowired, @InjectBean", ph: "bean",
+      d: "Fields and setters are filled. Here my own <code>InjectBeanPostProcessor</code> does it in <code>postProcessBeforeInitialization</code> with reflection.",
+      o: function () { return firstLine("bpp", "pool1 injected by @InjectBean"); } },
+    { t: "BPP before init", s: "postProcessBefore...", ph: "bean",
+      d: "Every BeanPostProcessor sees the bean before its init methods. My <code>TransactionBeanPostProcessor</code> and <code>AuditingBeanPostProcessor</code> only remember the class here, because later the bean may already be a proxy.",
+      o: function () { return []; } },
+    { t: "Init", s: "@PostConstruct", ph: "bean",
+      d: "<code>@PostConstruct</code> / <code>InitializingBean.afterPropertiesSet</code>: the bean is complete and can prepare itself. Three pools, three lines.",
+      o: function () { return lines("context", "Init connection pool").slice(0, 1).concat(firstLine("context", "Jpa Configuration is enabled")); } },
+    { t: "BPP after init", s: "proxies are made here", ph: "bean",
+      d: "The bean may be <b>replaced</b>. Whatever <code>postProcessAfterInitialization</code> returns goes into the context. For <code>companyCrudRepository</code> that is a JDK proxy, for the <code>@Configuration</code> class a CGLIB subclass.",
+      o: function () { return firstLine("bpp", "is jdk.proxy").concat(firstLine("config", "ApplicationConfiguration bean class")); } },
+    { t: "Destroy", s: "@PreDestroy", ph: "end",
+      d: "<code>context.close()</code> calls <code>@PreDestroy</code> on singletons. Prototype beans (<code>UserRepository</code>) are not tracked by the context, so they never get it.",
+      o: function () { return lines("context", "Clean connection pool").slice(0, 1); } }
+  ];
+  $("life").innerHTML = LIFE.map(function (x, i) {
+    return '<button class="phase-' + x.ph + '" data-i="' + i + '" aria-pressed="false">' + esc(x.t) + "<small>" + esc(x.s) + "</small></button>";
+  }).join("");
+  function life(i) {
+    document.querySelectorAll("#life button").forEach(function (b) { b.setAttribute("aria-pressed", String(+b.dataset.i === i)); });
+    $("lifeText").innerHTML = "<h3>" + esc(LIFE[i].t) + "</h3><p class=\"note\">" + LIFE[i].d + "</p>";
+    var o = LIFE[i].o();
+    $("lifeOut").innerHTML = o.length ? o.map(item).join("")
+      : '<p class="note">Nothing is printed at this stage. <code>postProcessBeforeInitialization</code> of both BPPs is in step 7 (bpp) of the course below.</p>';
+  }
+  document.querySelectorAll("#life button").forEach(function (b) { b.addEventListener("click", function () { life(+b.dataset.i); }); });
+  life(6);
+
+  // ------------------------------------------------------------ explorer
+  $("legend").innerHTML = ["out", "log", "sql", "runner"].map(function (k) { return '<span class="chip ' + k + '">' + WHO[k] + "</span>"; }).join("");
+  var L = C.steps;
+  $("nav").innerHTML = L.map(function (s, i) {
+    return '<button data-i="' + i + '"><span class="n">' + s.n + "</span><span>" + esc(s.key) + "</span></button>";
+  }).join("");
+  var current = 0, tab = 0;
+  function showTab(t) {
+    tab = t;
+    var s = L[current];
+    document.querySelectorAll("#tabs button").forEach(function (b) { b.setAttribute("aria-selected", String(+b.dataset.t === t)); });
+    if (t === 0) {
+      $("fileNote").textContent = "CourseRunner." + s.key + "(): the step itself, added in 2026";
+      $("code").innerHTML = java(s.code);
+    } else {
+      var f = s.files[t - 1];
+      $("fileNote").textContent = f.path + (f.new2026 ? ": added in 2026" : ": written in 2022, comments and fixes of 2026 are marked");
+      $("code").innerHTML = java(f.code);
+    }
+    $("code").scrollTop = 0;
+  }
+  function show(i) {
+    current = i;
+    var s = L[i];
+    document.querySelectorAll("#nav button").forEach(function (b) { b.setAttribute("aria-current", String(+b.dataset.i === i)); });
+    $("stepTitle").textContent = s.n + ". " + s.title;
+    $("stepMeta").innerHTML = "<code>./run.sh " + esc(s.key) + "</code> · " + s.items.filter(function (it) { return it.kind === "sql"; }).length + " SQL statements";
+    $("tabs").innerHTML = '<button role="tab" data-t="0">step <span class="tag">2026</span></button>' + s.files.map(function (f, k) {
+      return '<button role="tab" data-t="' + (k + 1) + '">' + esc(f.name) + ' <span class="tag">' + (f.new2026 ? "2026" : "2022") + "</span></button>";
+    }).join("");
+    document.querySelectorAll("#tabs button").forEach(function (b) { b.addEventListener("click", function () { showTab(+b.dataset.t); }); });
+    showTab(s.files.length ? 1 : 0);
+    $("out").innerHTML = s.items.map(item).join("");
+    $("out").parentNode.scrollTop = 0;
+    $("prev").disabled = i === 0;
+    $("next").disabled = i === L.length - 1;
+    if (location.hash !== "#" + s.key) history.replaceState(null, "", "#" + s.key);
+  }
+  document.querySelectorAll("#nav button").forEach(function (b) { b.addEventListener("click", function () { show(+b.dataset.i); }); });
+  $("prev").addEventListener("click", function () { if (current > 0) show(current - 1); });
+  $("next").addEventListener("click", function () { if (current < L.length - 1) show(current + 1); });
+  var start = L.findIndex(function (s) { return "#" + s.key === location.hash; });
+  show(start >= 0 ? start : 0);
+  if (start >= 0) $("steps").scrollIntoView();
+
+  // ------------------------------------------------------------ proxy chain
+  var HOPS = [
+    { b: "CourseRunner.bpp()", s: "repository.findById(1) on the bean from context.getBean(\"companyCrudRepository\")", w: "2026",
+      o: function () { return firstLine("bpp", "repository.findById(1)"); } },
+    { b: "$Proxy · TransactionBeanPostProcessor", s: "the outer proxy: prints Open transaction, calls the next object", w: "2022",
+      o: function () { return firstLine("bpp", "Open transaction"); } },
+    { b: "$Proxy · AuditingBeanPostProcessor", s: "the inner proxy: prints the method name, starts a timer", w: "2022",
+      o: function () { return firstLine("bpp", "Audit method: findById"); } },
+    { b: "CompanyCrudRepository.findById", s: "the real object; pool1 was injected by InjectBeanPostProcessor", w: "2026",
+      o: function () { return firstLine("bpp", "findById method"); } },
+    { b: "CompanyRepository (Spring Data JPA)", s: "one more proxy, generated by Spring from the interface; Hibernate writes the SQL", w: "spring",
+      o: function () { var sql = S.bpp.items.filter(function (it) { return it.kind === "sql"; }); return sql.length ? [sql[0]] : []; } },
+    { b: "back out through the proxies", s: "Auditing prints the time, Transaction closes", w: "2022",
+      o: function () { return firstLine("bpp", "Time execution").concat(firstLine("bpp", "Close transaction")).concat(firstLine("bpp", "result: Google")); } }
+  ];
+  $("chain").innerHTML = HOPS.map(function (h, i) {
+    return (i ? '<div class="arrow" aria-hidden="true"></div>' : "") +
+      '<div class="hop who-' + h.w + '" data-i="' + i + '"><b>' + esc(h.b) + "</b><span>" + esc(h.s) + "</span></div>";
+  }).join("");
+  var hop = -1;
+  function chain(n) {
+    hop = n;
+    document.querySelectorAll("#chain .hop").forEach(function (el) {
+      var i = +el.dataset.i;
+      el.classList.toggle("active", i === n);
+      el.classList.toggle("done", i < n);
+    });
+    var shown = [];
+    for (var i = 0; i <= n; i++) shown = shown.concat(HOPS[i].o());
+    $("chainOut").innerHTML = shown.length ? shown.map(item).join("") : '<p class="note">Press "Next hop" to start the call.</p>';
+    $("chainNext").disabled = n >= HOPS.length - 1;
+  }
+  $("chainNext").addEventListener("click", function () { chain(hop + 1); });
+  $("chainReset").addEventListener("click", function () { chain(-1); });
+  chain(-1);
+})();
+</script>
+</body>
+</html>

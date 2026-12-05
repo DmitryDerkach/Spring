@@ -26,10 +26,12 @@ import spring.ApplicationRunner;
 import spring.configuration.DatabaseProperties;
 import spring.database.entity.Company;
 import spring.dto.CompanyReadDto;
-import spring.integration.annotattion.IT;
+import spring.integration.annotation.IT;
 import spring.listener.entity.EntityEvent;
 import spring.service.CompanyService;
 
+/* Описание (2026): Интеграционный тест CompanyService с настоящим контекстом и БД. Зависимости —
+ * через конструктор (spring.test.constructor.autowire.mode=all в spring.properties). */
 @IT
 @RequiredArgsConstructor
 public class CompanyServiceIT {

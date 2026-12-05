@@ -14,6 +14,8 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
+/* Описание (2026): Сущность «платёж» (таблица payment), получатель — пользователь (@ManyToOne
+ * LAZY). */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

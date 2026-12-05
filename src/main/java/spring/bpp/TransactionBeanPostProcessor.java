@@ -4,10 +4,15 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.stereotype.Component;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 
+/* Описание (2026): Свой BeanPostProcessor: бины с @Transaction заменяет JDK-прокси, который вокруг
+ * каждого метода печатает Open transaction / Rollback transaction (при исключении) / Close
+ * transaction. Настоящий @Transactional Spring делает то же самое, только открывает и закрывает
+ * транзакцию БД. */
 @Component
 public class TransactionBeanPostProcessor implements BeanPostProcessor {
 
@@ -30,9 +35,12 @@ public class TransactionBeanPostProcessor implements BeanPostProcessor {
                         System.out.println("Open transaction");
                         try {
                             return method.invoke(bean, args);
-                        } catch (Exception exception) {
+                        // fix 2026: method.invoke wraps the exception of the real method into
+                        // InvocationTargetException, and the proxy then threw UndeclaredThrowableException
+                        // instead of the original one - unwrap it (see README, "Dynamic proxy").
+                        } catch (InvocationTargetException exception) {
 							System.out.println("Rollback transaction");
-							throw exception;
+							throw exception.getCause();
 						} finally {
                             System.out.println("Close transaction");
                         }

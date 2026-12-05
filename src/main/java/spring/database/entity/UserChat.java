@@ -14,6 +14,8 @@ import javax.persistence.JoinColumn;
 import javax.persistence.ManyToOne;
 import javax.persistence.Table;
 
+/* Описание (2026): Связующая сущность «пользователь в чате» (таблица users_chat). Сеттеры сразу
+ * добавляют связь и во вторую сторону (user.getUserChats(), chat.getUserChats()). */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

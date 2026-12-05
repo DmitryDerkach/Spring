@@ -15,6 +15,8 @@ import javax.persistence.Table;
 import java.util.ArrayList;
 import java.util.List;
 
+/* Описание (2026): Сущность «чат» (таблица chat); связь многие-ко-многим с пользователями через
+ * UserChat. */
 @Data
 @NoArgsConstructor
 @AllArgsConstructor

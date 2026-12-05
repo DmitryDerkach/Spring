@@ -1,1 +1,23 @@
+# Compiled output
 /target/
+
+# Eclipse
+.classpath
+.project
+.settings/
+.factorypath
+/workspace/
+
+# IntelliJ IDEA
+.idea/
+*.iml
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Playwright MCP (2026 screenshots)
+.playwright-mcp/

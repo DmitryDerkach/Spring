@@ -5,6 +5,8 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
+/* Описание (2026): Аннотация на поле: «внедри сюда бин» — свой упрощённый @Autowired. Обрабатывает
+ * InjectBeanPostProcessor. */
 @Retention(RetentionPolicy.RUNTIME)
 @Target(ElementType.FIELD)
 public @interface InjectBean {

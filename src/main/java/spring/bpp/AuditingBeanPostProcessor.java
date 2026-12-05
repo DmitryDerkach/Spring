@@ -4,10 +4,16 @@ import org.springframework.beans.BeansException;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.stereotype.Component;
 
+import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
 import java.util.Map;
 
+/* Описание (2026): Свой BeanPostProcessor: до инициализации запоминает классы бинов с @Auditing,
+ * после инициализации подменяет бин JDK-прокси, который печатает имя метода и время выполнения. Класс
+ * запоминается заранее, потому что в after-методе бин может быть уже прокси другого BPP
+ * (TransactionBeanPostProcessor). Так же Spring делает свои аспекты (@Transactional, @Cacheable,
+ * @Async), только через CGLIB/AOP. */
 @Component
 public class AuditingBeanPostProcessor implements BeanPostProcessor {
 
@@ -31,6 +37,9 @@ public class AuditingBeanPostProcessor implements BeanPostProcessor {
                         var startTime = System.nanoTime();
                         try {
                             return method.invoke(bean, args);
+                        // fix 2026: unwrap the exception of the real method (see TransactionBeanPostProcessor)
+                        } catch (InvocationTargetException exception) {
+                            throw exception.getCause();
                         } finally {
                             System.out.println("Time execution: " + (System.nanoTime() - startTime));
                         }
